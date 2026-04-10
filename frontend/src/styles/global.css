@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply bg-surface text-gray-100 font-sans antialiased;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-surface;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-600 rounded-full;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply text-gray-300 hover:bg-surface-tertiary px-3 py-2 rounded-lg transition-colors;
+  }
+
+  .input-base {
+    @apply bg-surface-tertiary border border-gray-600 rounded-lg px-3 py-2 text-gray-100 placeholder-gray-400
+           focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent;
+  }
+}
+
+/* Markdown content styles */
+.prose-dark {
+  @apply text-gray-100;
+}
+
+.prose-dark pre {
+  @apply bg-gray-800 rounded-lg p-4 overflow-x-auto text-sm;
+}
+
+.prose-dark code:not(pre code) {
+  @apply bg-gray-700 px-1.5 py-0.5 rounded text-sm font-mono;
+}
+
+.prose-dark a {
+  @apply text-accent hover:underline;
+}

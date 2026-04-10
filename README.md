@@ -1,93 +1,143 @@
-# template
+# 📌 GPTHub
 
-Template for task: Репозиторий для работы
+One chat window for every AI task.
 
-## Getting started
+---
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 🧠 Overview
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+GPTHub is a unified AI workspace that routes text, voice, images, files, and web content through a single chat interface. The system detects what the user needs and picks the right model automatically — or lets the user choose manually.
 
-## Add your files
+**Solves:** context loss from switching between multiple AI tools. Everything stays in one conversation thread with persistent long-term memory.
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+**Audience:** developers, AI engineers, and knowledge workers who use AI daily.
+
+### 🚧 Challenges
+
+- **SSE + async streaming**: FastAPI + asyncio streaming through nginx without buffering — solved with `proxy_buffering off` and `chunked_transfer_encoding on`.
+- **RAG in a hackathon**: ChromaDB runs as a sidecar container; embeddings use the same MWS GPT API so no extra service is needed.
+- **Model routing**: a two-layer approach — fast regex heuristics for obvious cases (URL in message → web parse, "нарисуй" → image gen), with the model name passed through to the OpenAI-compatible client.
+
+---
+
+## 🚀 Features
+
+- **Streaming chat** with OpenAI-compatible models via MWS GPT API
+- **Automatic model routing** — text, VLM (image analysis), ASR (voice), image generation
+- **Manual model override** via dropdown
+- **Voice input** — hold-to-record using MediaRecorder, transcribed by Whisper
+- **File upload & RAG** — files indexed into ChromaDB, retrieved per query
+- **Web parsing** — paste a URL, the assistant reads the page
+- **Web search** — Yandex or Google Search API integration
+- **Long-term memory** — facts extracted from conversation and injected into future sessions
+- **JWT authentication** — register/login, token stored in localStorage
+- **OpenWebUI-inspired UI** — dark theme, sidebar, streaming message bubbles
+
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend:** React 18, TypeScript 5, Vite, Tailwind CSS, Zustand, Axios, react-markdown
+- **Backend:** FastAPI 0.111, Python 3.11, SQLAlchemy async, Alembic, python-jose
+- **Database:** PostgreSQL 15, Redis 7, ChromaDB 0.5, MinIO
+- **AI / APIs:** MWS GPT API (OpenAI-compatible), Whisper ASR, Stable Diffusion
+- **Infrastructure:** Docker Compose, Nginx
+
+---
+
+## ⚙️ Installation & Run
+
+### Prerequisites
+
+- Docker 24+ and Docker Compose v2
+
+### Environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set at minimum:
+
+```env
+MWS_GPT_API_KEY=sk-your-key-here
+SECRET_KEY=your-random-32-char-string
+```
+
+### Run
+
+```bash
+docker compose up -d
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend API | http://localhost:8000 |
+| Swagger docs | http://localhost:8000/docs |
+| MinIO console | http://localhost:9001 |
+
+Or use the setup script:
+
+```bash
+bash scripts/setup.sh
+```
+
+### Development (without Docker)
+
+```bash
+# Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## 🧩 Architecture
 
 ```
-cd existing_repo
-git remote add origin https://git.truetecharena.ru/tta/true-tech-hack2026-gpthub/template.git
-git branch -M main
-git push -uf origin main
+React UI → POST /api/v1/chat/stream (SSE)
+             └─► RequestOrchestrator
+                   ├─ detect request type (text/voice/image/file/search/web)
+                   ├─ select model (auto or manual)
+                   ├─ load user memory
+                   ├─ run RAG if files attached
+                   ├─ fetch/parse web if URL detected
+                   └─► ChatService → MWS GPT API → stream back
 ```
 
-## Integrate with your tools
+See [docs/architecture.md](docs/architecture.md) for the full breakdown.
 
-- [ ] [Set up project integrations](https://git.truetecharena.ru/tta/true-tech-hack2026-gpthub/template/-/settings/integrations)
+---
 
-## Collaborate with your team
+## 📡 API
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+Full reference: [docs/api.md](docs/api.md) or http://localhost:8000/docs
 
-## Test and Deploy
+**Key endpoints:**
 
-Use the built-in continuous integration in GitLab.
+```
+POST /api/v1/auth/login      — get JWT token
+POST /api/v1/chat/stream     — SSE streaming chat
+POST /api/v1/files/upload    — upload file for RAG
+GET  /api/v1/memory/         — list long-term memories
+GET  /api/v1/health          — health check
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+---
 
-***
+## 🔮 Future Improvements
 
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- Deep research mode: multi-step planning + search + synthesis in one response
+- Presentation generation from uploaded documents
+- Tool calls / function calling via MWS GPT tool use API
+- Multi-user workspace with shared chat rooms
+- Celery + Redis task queue for async background indexing
+- Mobile-responsive layout
