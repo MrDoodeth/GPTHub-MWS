@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.core.logging import setup_logging
-from app.api.v1 import chat, models, files, search, memory, health, auth
+from app.api.v1 import chat, models, files, search, memory, health, auth, openai_compat
 from app.db.session import init_db
 
 
@@ -38,3 +38,4 @@ app.include_router(models.router, prefix="/api/v1/models", tags=["models"])
 app.include_router(files.router, prefix="/api/v1/files", tags=["files"])
 app.include_router(search.router, prefix="/api/v1/search", tags=["search"])
 app.include_router(memory.router, prefix="/api/v1/memory", tags=["memory"])
+app.include_router(openai_compat.router, prefix="/v1", tags=["openai-compat"])

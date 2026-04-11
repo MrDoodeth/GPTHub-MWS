@@ -22,6 +22,7 @@ class ChatRequest(BaseModel):
     model: str | None = None
     file_ids: list[str] = []
     image_urls: list[str] = []
+    enable_thinking: bool = False
 
 
 class ChatResponse(BaseModel):
@@ -59,15 +60,20 @@ async def chat_stream(
     orchestrator = RequestOrchestrator(db=db)
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        async for chunk in orchestrator.handle_stream(
-            user=user,
-            chat_id=body.chat_id,
-            message=body.message,
-            model=body.model,
-            file_ids=body.file_ids,
-            image_urls=body.image_urls,
-        ):
-            yield f"data: {chunk}\n\n"
+        try:
+            async for chunk in orchestrator.handle_stream(
+                user=user,
+                chat_id=body.chat_id,
+                message=body.message,
+                model=body.model,
+                file_ids=body.file_ids,
+                image_urls=body.image_urls,
+                enable_thinking=body.enable_thinking,
+            ):
+                yield f"data: {chunk}\n\n"
+        except Exception as exc:
+            import json as _json
+            yield f"data: {_json.dumps({'error': str(exc)})}\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
@@ -123,3 +129,72 @@ async def delete_chat(
         raise NotFoundError("Chat not found")
     await db.delete(chat)
     await db.commit()
+
+
+class ChatUpdateRequest(BaseModel):
+    title: str
+
+
+@router.patch("/{chat_id}")
+async def rename_chat(
+    chat_id: str,
+    body: ChatUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    chat = await db.get(Chat, chat_id)
+    if not chat or chat.user_id != user.id:
+        raise NotFoundError("Chat not found")
+    chat.title = body.title.strip()[:100]
+    await db.commit()
+    return {"id": chat.id, "title": chat.title}
+
+
+@router.post("/{chat_id}/generate-title")
+async def generate_chat_title(
+    chat_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.mws_gpt_client import get_client
+    from app.config import settings
+
+    chat = await db.get(Chat, chat_id)
+    if not chat or chat.user_id != user.id:
+        raise NotFoundError("Chat not found")
+
+    result = await db.execute(
+        select(Message)
+        .where(Message.chat_id == chat_id, Message.role == "user")
+        .order_by(Message.created_at)
+        .limit(1)
+    )
+    first_msg = result.scalar_one_or_none()
+    if not first_msg:
+        return {"title": chat.title}
+
+    try:
+        client = get_client()
+        response = await client.chat.completions.create(
+            model=settings.model_text,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Generate a concise 3-6 word chat title based on the user message. "
+                        "Reply with ONLY the title, no quotes, no punctuation at the end."
+                    ),
+                },
+                {"role": "user", "content": first_msg.content[:500]},
+            ],
+            max_tokens=20,
+            stream=False,
+        )
+        title = (response.choices[0].message.content or "").strip()[:80]
+        if title:
+            chat.title = title
+            await db.commit()
+    except Exception:
+        title = chat.title
+
+    return {"title": chat.title}

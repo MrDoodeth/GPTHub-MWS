@@ -6,54 +6,61 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gpthub_pass}
       POSTGRES_DB: ${POSTGRES_DB:-gpthub}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./temp/postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gpthub}"]
       interval: 5s
       timeout: 5s
       retries: 10
-    restart: unless-stopped
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 1G
 
   redis:
     image: redis:7-alpine
     volumes:
-      - redis_data:/data
+      - ./temp/redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: unless-stopped
+    restart: always
 
   chromadb:
     image: chromadb/chroma:latest
     environment:
       - CHROMA_SERVER_HOST=0.0.0.0
     volumes:
-      - chroma_data:/chroma/chroma
-    restart: unless-stopped
+      - ./temp/chroma_data:/chroma/chroma
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 2G
 
   minio:
     image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    command: server /data
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
     volumes:
-      - minio_data:/data
-    ports:
-      - "9001:9001"  # MinIO console (optional, dev only)
+      - ./temp/minio_data:/data
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 10s
       timeout: 5s
       retries: 10
-    restart: unless-stopped
+    restart: always
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: production
     env_file: .env
     environment:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-gpthub}:${POSTGRES_PASSWORD:-gpthub_pass}@postgres:5432/${POSTGRES_DB:-gpthub}
@@ -61,6 +68,7 @@ services:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - MINIO_ENDPOINT=minio:9000
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,24 +80,37 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend:/app
-    restart: unless-stopped
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
 
-  frontend:
+  openwebui:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     environment:
-      - VITE_API_URL=http://localhost:8000
+      - OPENAI_API_BASE_URL=http://backend:8000/v1
+      - OPENAI_API_KEY=${MWS_GPT_API_KEY:-sk-ewgiaPC3A6pPDYHwR8siVA}
+      - ENABLE_FORWARD_USER_INFO_HEADERS=true
+      - WEBUI_AUTH=false
+      - WEBUI_NAME=GPTHub
+      - ENABLE_OLLAMA_API=false
+      - SCARF_NO_ANALYTICS=true
+      - DO_NOT_TRACK=true
+      - WEBUI_SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+    volumes:
+      - ./temp/openwebui_data:/app/backend/data
     depends_on:
       - backend
     ports:
-      - "3000:80"
-    restart: unless-stopped
+      - "8080:8080"
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
 
-volumes:
-  postgres_data:
-  redis_data:
-  chroma_data:
-  minio_data:

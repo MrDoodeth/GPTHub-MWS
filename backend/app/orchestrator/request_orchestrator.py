@@ -148,6 +148,7 @@ class RequestOrchestrator:
         model: str | None,
         file_ids: list[str],
         image_urls: list[str],
+        enable_thinking: bool = False,
     ) -> AsyncGenerator[str, None]:
         chat = await self._get_or_create_chat(user.id, chat_id)
 
@@ -181,8 +182,9 @@ class RequestOrchestrator:
 
         chat_svc = ChatService()
         full_response = ""
-        async for chunk in chat_svc.stream(messages=messages_list, model=selected_model):
+        async for chunk in chat_svc.stream(messages=messages_list, model=selected_model, enable_thinking=enable_thinking):
             full_response_chunk = json.loads(chunk)
+            # Only accumulate content chunks; thinking chunks have no "content" key
             full_response += full_response_chunk.get("content", "")
             yield chunk
 

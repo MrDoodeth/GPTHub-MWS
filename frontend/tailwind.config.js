@@ -1,21 +1,30 @@
+import typography from '@tailwindcss/typography';
+import containerQueries from '@tailwindcss/container-queries';
+
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        surface: {
-          DEFAULT: '#202123',
-          secondary: '#343541',
-          tertiary: '#444654',
-        },
-        accent: {
-          DEFAULT: '#10a37f',
-          hover: '#0d8c6e',
-        },
-      },
-    },
-  },
-  plugins: [],
-}
+	darkMode: 'class',
+	content: ['./src/**/*.{html,js,svelte,ts}'],
+	theme: {
+		extend: {
+			typography: {
+				DEFAULT: {
+					css: {
+						pre: false,
+						code: false,
+						'pre code': false,
+						'code::before': false,
+						'code::after': false
+					}
+				}
+			},
+			padding: {
+				'safe-bottom': 'env(safe-area-inset-bottom)'
+			},
+			transitionProperty: {
+				width: 'width'
+			}
+		}
+	},
+	plugins: [typography, containerQueries]
+};
