@@ -34,11 +34,11 @@ htmlcov/
 # Alembic
 backend/migrations/versions/*.pyc
 
-# Local service data (Docker bind mounts)
-temp/postgres_data/
-temp/redis_data/
-temp/chroma_data/
-temp/minio_data/
-temp/openwebui_data/
+# Local service data (Docker bind mounts — keep dirs, ignore contents)
+temp/postgres_data/*
+temp/redis_data/*
+temp/chroma_data/*
+temp/minio_data/*
+temp/openwebui_data/*
 
 frontend/.git

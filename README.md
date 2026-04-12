@@ -6,7 +6,7 @@ One chat window for every AI task.
 
 ## 🧠 Overview
 
-GPTHub is a unified AI workspace that routes text, voice, images, files, and web content through a single chat interface. The system detects what the user needs and picks the right model automatically — or lets the user choose manually.
+GPTHub is a unified AI workspace built on top of OpenWebUI. It routes text, voice, images, files, and web content through a single chat interface, detects what the user needs, and picks the right model automatically — or lets the user choose manually.
 
 **Solves:** context loss from switching between multiple AI tools. Everything stays in one conversation thread with persistent long-term memory.
 
@@ -14,34 +14,35 @@ GPTHub is a unified AI workspace that routes text, voice, images, files, and web
 
 ### 🚧 Challenges
 
-- **SSE + async streaming**: FastAPI + asyncio streaming through nginx without buffering — solved with `proxy_buffering off` and `chunked_transfer_encoding on`.
-- **RAG in a hackathon**: ChromaDB runs as a sidecar container; embeddings use the same MWS GPT API so no extra service is needed.
-- **Model routing**: a two-layer approach — fast regex heuristics for obvious cases (URL in message → web parse, "нарисуй" → image gen), with the model name passed through to the OpenAI-compatible client.
+- **SSE + async streaming through nginx:** `proxy_buffering off` + `chunked_transfer_encoding on` required to prevent response buffering.
+- **RAG in a hackathon:** ChromaDB runs as a sidecar container; embeddings go through the same MWS GPT API, so no extra infrastructure is needed.
+- **Model routing:** two-layer approach — fast regex heuristics for obvious cases (URL → web parse, image attachment → VLM), with an optional LLM-based router for ambiguous requests.
 
 ---
 
 ## 🚀 Features
 
-- **Streaming chat** with OpenAI-compatible models via MWS GPT API
-- **Automatic model routing** — text, VLM (image analysis), ASR (voice), image generation
+- **Streaming chat** with MWS GPT API (OpenAI-compatible)
+- **Automatic model routing** — text, VLM (image analysis), ASR (voice transcription), image generation
 - **Manual model override** via dropdown
-- **Voice input** — hold-to-record using MediaRecorder, transcribed by Whisper
-- **File upload & RAG** — files indexed into ChromaDB, retrieved per query
-- **Web parsing** — paste a URL, the assistant reads the page
+- **Voice input** — MediaRecorder → Whisper STT
+- **File upload** — stored in MinIO; RAG retrieval via ChromaDB
+- **Web parsing** — paste a URL, the assistant reads and summarizes the page
 - **Web search** — Yandex or Google Search API integration
+- **Deep research** — multi-hop query decomposition → search → synthesis
 - **Long-term memory** — facts extracted from conversation and injected into future sessions
-- **JWT authentication** — register/login, token stored in localStorage
-- **OpenWebUI-inspired UI** — dark theme, sidebar, streaming message bubbles
+- **JWT authentication** — register/login, token in localStorage
+- **OpenWebUI UI** — dark theme, sidebar, streaming message bubbles
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Frontend:** React 18, TypeScript 5, Vite, Tailwind CSS, Zustand, Axios, react-markdown
+- **Frontend:** SvelteKit 2.5, Svelte 5, TypeScript, Tailwind CSS 4, Bits UI, TipTap (fork of OpenWebUI 0.8.12)
 - **Backend:** FastAPI 0.111, Python 3.11, SQLAlchemy async, Alembic, python-jose
-- **Database:** PostgreSQL 15, Redis 7, ChromaDB 0.5, MinIO
-- **AI / APIs:** MWS GPT API (OpenAI-compatible), Whisper ASR, Stable Diffusion
-- **Infrastructure:** Docker Compose, Nginx
+- **Database:** PostgreSQL 15, Redis 7, ChromaDB 0.4, MinIO
+- **AI / APIs:** MWS GPT API — text (Qwen3-235B), VLM (CoType Pro), ASR (Whisper), image gen (SD3.5), embeddings (bge-m3)
+- **Infrastructure:** Docker Compose (6 services)
 
 ---
 
@@ -49,7 +50,7 @@ GPTHub is a unified AI workspace that routes text, voice, images, files, and web
 
 ### Prerequisites
 
-- Docker 24+ and Docker Compose v2
+Docker 24+ and Docker Compose v2.
 
 ### Environment
 
@@ -57,11 +58,11 @@ GPTHub is a unified AI workspace that routes text, voice, images, files, and web
 cp .env.example .env
 ```
 
-Edit `.env` and set at minimum:
+Set at minimum:
 
 ```env
 MWS_GPT_API_KEY=sk-your-key-here
-SECRET_KEY=your-random-32-char-string
+SECRET_KEY=your-random-32-char-hex-string
 ```
 
 ### Run
@@ -72,16 +73,10 @@ docker compose up -d
 
 | Service | URL |
 |---|---|
-| Frontend | http://localhost:3000 |
+| Frontend (OpenWebUI) | http://localhost:8080 |
 | Backend API | http://localhost:8000 |
 | Swagger docs | http://localhost:8000/docs |
 | MinIO console | http://localhost:9001 |
-
-Or use the setup script:
-
-```bash
-bash scripts/setup.sh
-```
 
 ### Development (without Docker)
 
@@ -95,7 +90,7 @@ uvicorn app.main:app --reload
 # Frontend
 cd frontend
 npm install
-npm run dev
+npm run dev   # http://localhost:5173
 ```
 
 ---
@@ -103,14 +98,14 @@ npm run dev
 ## 🧩 Architecture
 
 ```
-React UI → POST /api/v1/chat/stream (SSE)
-             └─► RequestOrchestrator
-                   ├─ detect request type (text/voice/image/file/search/web)
-                   ├─ select model (auto or manual)
-                   ├─ load user memory
-                   ├─ run RAG if files attached
-                   ├─ fetch/parse web if URL detected
-                   └─► ChatService → MWS GPT API → stream back
+SvelteKit UI → POST /api/v1/chat/stream (SSE)
+                 └─► RequestOrchestrator
+                       ├─ detect request type (text/voice/image/file/search/web)
+                       ├─ select model (auto or manual)
+                       ├─ load user memory
+                       ├─ run RAG if files attached
+                       ├─ fetch/parse web if URL detected
+                       └─► ChatService → MWS GPT API → stream back
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the full breakdown.
@@ -124,20 +119,20 @@ Full reference: [docs/api.md](docs/api.md) or http://localhost:8000/docs
 **Key endpoints:**
 
 ```
-POST /api/v1/auth/login      — get JWT token
-POST /api/v1/chat/stream     — SSE streaming chat
-POST /api/v1/files/upload    — upload file for RAG
-GET  /api/v1/memory/         — list long-term memories
-GET  /api/v1/health          — health check
+POST /api/v1/auth/login          — get JWT token
+POST /api/v1/chat/stream         — SSE streaming chat
+POST /api/v1/files/upload        — upload file for RAG
+GET  /api/v1/memory/             — list long-term memories
+GET  /api/v1/health              — health check
+POST /v1/chat/completions        — OpenAI-compatible endpoint (for OpenWebUI)
 ```
 
 ---
 
 ## 🔮 Future Improvements
 
-- Deep research mode: multi-step planning + search + synthesis in one response
-- Presentation generation from uploaded documents
+- Complete RAG pipeline: auto-index files into ChromaDB on upload
 - Tool calls / function calling via MWS GPT tool use API
-- Multi-user workspace with shared chat rooms
 - Celery + Redis task queue for async background indexing
+- Multi-user workspace with shared channels
 - Mobile-responsive layout
