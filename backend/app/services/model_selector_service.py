@@ -121,14 +121,15 @@ async def select_model(
             logger.info("llm_model_routing", chosen=chosen, message_snippet=user_message[:80])
             return chosen
 
-        logger.warning("llm_router_returned_unknown_model", raw=raw, fallback=settings.model_text)
+        logger.warning("llm_router_returned_unknown_model", raw=raw)
 
     except Exception as exc:
-        logger.warning("llm_router_failed", error=str(exc), fallback=settings.model_text)
+        logger.warning("llm_router_failed", error=str(exc))
 
-    # Fallback: regex-based detection
+    # Fallback: explicit override → then a safe default from the routable set
     if fallback_model:
         return fallback_model
-    request_type = detect_request_type(user_message)
-    from app.orchestrator.model_router import get_model_for_type
-    return get_model_for_type(request_type)
+    # Use qwen3-32b — compact, reliable, always in the allowed list
+    _FALLBACK = "qwen3-32b"
+    logger.info("llm_router_using_fallback", model=_FALLBACK)
+    return _FALLBACK

@@ -53,6 +53,8 @@ _SERVICE_USER_USERNAME = "openwebui-service"
 # ── Models list (only accessible models for this team) ────────────────────────
 
 _MODELS = [
+    # Arena (auto-routing)
+    {"id": "arena", "name": "Arena — Auto-select best model"},
     # Text
     {"id": "Qwen3-235B-A22B-Instruct-2507-FP8", "name": "Qwen3 235B (flagship)"},
     {"id": "kimi-k2-instruct", "name": "Kimi K2 Instruct"},
@@ -376,19 +378,37 @@ async def chat_completions(
         img_model = body.model if body.model in ("qwen-image", "qwen-image-lightning") else settings.model_image_gen
         try:
             image_url = await ImageService().generate(last_msg)
-            content = f"![Generated image]({image_url})"
+            img_content = f"![Generated image]({image_url})"
         except Exception as exc:
             logger.error("openai_compat_image_gen_error", error=str(exc))
-            content = "Image generation failed. Please try again."
-        return _full_response(content, img_model)
+            img_content = "Не удалось сгенерировать изображение. Попробуйте ещё раз."
+        if body.stream:
+            _is_arena_img = body.model in ("", "auto", "arena")
+            async def _img_stream() -> AsyncGenerator[str, None]:
+                if _is_arena_img:
+                    yield f"data: {json.dumps({'selected_model_id': img_model})}\n\n"
+                yield _chunk_sse(img_content, img_model)
+                yield _chunk_sse("", img_model, finish_reason="stop")
+                yield _done_sse()
+            return StreamingResponse(
+                _img_stream(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+        return _full_response(img_content, img_model)
 
     # ── LLM-based model routing ───────────────────────────────────────────────
-    # Use the model from the request as override if it's a real model (not "auto")
-    explicit_model = body.model if body.model not in ("", "auto") else None
-    if explicit_model:
-        model = explicit_model
+    _ARENA_IDS = {"", "auto", "arena"}
+    is_arena = body.model in _ARENA_IDS
+
+    if is_arena:
+        try:
+            model = await model_selector_service.select_model(last_msg, has_image=has_image)
+        except Exception as exc:
+            logger.warning("arena_selector_failed", error=str(exc))
+            model = settings.model_text
     else:
-        model = await model_selector_service.select_model(last_msg, has_image=has_image)
+        model = body.model
 
     # If image in content → force VLM regardless of selected model
     if has_image:
@@ -435,11 +455,27 @@ async def chat_completions(
         async def _generate() -> AsyncGenerator[str, None]:
             chat_svc = ChatService()
             full_response = ""
+            # Arena mode: tell the frontend which model was selected before content starts
+            if is_arena:
+                yield f"data: {json.dumps({'selected_model_id': model})}\n\n"
             try:
                 async for raw in chat_svc.stream(messages=msgs, model=model):
                     parsed = json.loads(raw)
                     if "error" in parsed:
-                        yield _chunk_sse(f"Error: {parsed['error']}", model, finish_reason="stop")
+                        err = parsed["error"]
+                        if isinstance(err, dict):
+                            raw_msg = err.get("message") or err.get("detail") or ""
+                        else:
+                            raw_msg = str(err)
+                        if "500" in raw_msg or "InternalServerError" in raw_msg or "unexpected" in raw_msg.lower():
+                            friendly = "Сервер временно недоступен. Попробуйте ещё раз."
+                        elif "401" in raw_msg or "access" in raw_msg.lower() or "not allowed" in raw_msg.lower():
+                            friendly = "Нет доступа к модели. Обратитесь к администратору."
+                        elif "429" in raw_msg or "rate" in raw_msg.lower():
+                            friendly = "Слишком много запросов. Подождите немного и повторите."
+                        else:
+                            friendly = f"Ошибка: {raw_msg[:200]}" if raw_msg else "Произошла ошибка. Попробуйте ещё раз."
+                        yield _chunk_sse(friendly, model, finish_reason="stop")
                         yield _done_sse()
                         return
                     chunk_content = parsed.get("content", "")
