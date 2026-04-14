@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+dist/
+build/
+*.egg
+
+# Node
+node_modules/
+dist/
+.pnp
+.pnp.js
+.DS_Store
+
+# Coverage / testing
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+*.log
+
+# Alembic
+backend/migrations/versions/*.pyc
+
+# Local service data (Docker bind mounts — keep dirs, ignore contents)
+temp/postgres_data/*
+temp/redis_data/*
+temp/chroma_data/*
+temp/minio_data/*
+temp/openwebui_data/*
+
+frontend/.git
+
+CLAUDE.md
+.claude
