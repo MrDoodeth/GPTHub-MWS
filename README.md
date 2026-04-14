@@ -12,24 +12,17 @@ GPTHub is a unified AI workspace built on top of OpenWebUI. It routes text, voic
 
 **Audience:** developers, AI engineers, and knowledge workers who use AI daily.
 
-### 🚧 Challenges
-
-- **SSE + async streaming through nginx:** `proxy_buffering off` + `chunked_transfer_encoding on` required to prevent response buffering.
-- **RAG in a hackathon:** ChromaDB runs as a sidecar container; embeddings go through the same MWS GPT API, so no extra infrastructure is needed.
-- **Model routing:** two-layer approach — fast regex heuristics for obvious cases (URL → web parse, image attachment → VLM), with an optional LLM-based router for ambiguous requests.
-
 ---
 
 ## 🚀 Features
 
-- **Streaming chat** with MWS GPT API (OpenAI-compatible)
+- **Streaming chat** with MWS GPT API
 - **Automatic model routing** — text, VLM (image analysis), ASR (voice transcription), image generation
 - **Manual model override** via dropdown
 - **Voice input** — MediaRecorder → Whisper STT
 - **File upload** — stored in MinIO; RAG retrieval via ChromaDB
 - **Web parsing** — paste a URL, the assistant reads and summarizes the page
 - **Web search** — Yandex or Google Search API integration
-- **Deep research** — multi-hop query decomposition → search → synthesis
 - **Long-term memory** — facts extracted from conversation and injected into future sessions
 - **JWT authentication** — register/login, token in localStorage
 - **OpenWebUI UI** — dark theme, sidebar, streaming message bubbles
@@ -39,7 +32,7 @@ GPTHub is a unified AI workspace built on top of OpenWebUI. It routes text, voic
 ## 🛠️ Tech Stack
 
 - **Frontend:** SvelteKit 2.5, Svelte 5, TypeScript, Tailwind CSS 4, Bits UI, TipTap (fork of OpenWebUI 0.8.12)
-- **Backend:** FastAPI 0.111, Python 3.11, SQLAlchemy async, Alembic, python-jose
+- **Backend:** FastAPI 0.111, Python 3.11, SQLAlchemy async, python-jose
 - **Database:** PostgreSQL 15, Redis 7, ChromaDB 0.4, MinIO
 - **AI / APIs:** MWS GPT API — text (Qwen3-235B), VLM (CoType Pro), ASR (Whisper), image gen (SD3.5), embeddings (bge-m3)
 - **Infrastructure:** Docker Compose (6 services)
@@ -76,22 +69,6 @@ docker compose up -d
 | Frontend (OpenWebUI) | http://localhost:8080 |
 | Backend API | http://localhost:8000 |
 | Swagger docs | http://localhost:8000/docs |
-| MinIO console | http://localhost:9001 |
-
-### Development (without Docker)
-
-```bash
-# Backend
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-
-# Frontend
-cd frontend
-npm install
-npm run dev   # http://localhost:5173
-```
 
 ---
 
@@ -100,13 +77,15 @@ npm run dev   # http://localhost:5173
 ```
 SvelteKit UI → POST /api/v1/chat/stream (SSE)
                  └─► RequestOrchestrator
-                       ├─ detect request type (text/voice/image/file/search/web)
+                       ├─ detect request type (text, image etc...)
                        ├─ select model (auto or manual)
                        ├─ load user memory
                        ├─ run RAG if files attached
                        ├─ fetch/parse web if URL detected
                        └─► ChatService → MWS GPT API → stream back
 ```
+
+**Model routing** works in two layers. First, a fast regex-based `RouterService` checks obvious signals: an image attachment triggers the VLM, an audio file goes to Whisper STT, a message matching a generation pattern routes to the image-gen model, a detected URL triggers the web parser, and a search-like phrase triggers the search pipeline. If the type is still ambiguous, an optional LLM-based `ModelSelectorService` makes the final call. All models are served through a single MWS GPT API endpoint — only the model name in the request changes.
 
 See [docs/architecture.md](docs/architecture.md) for the full breakdown.
 
@@ -131,8 +110,9 @@ POST /v1/chat/completions        — OpenAI-compatible endpoint (for OpenWebUI)
 
 ## 🔮 Future Improvements
 
-- Complete RAG pipeline: auto-index files into ChromaDB on upload
 - Tool calls / function calling via MWS GPT tool use API
-- Celery + Redis task queue for async background indexing
+- Celery + Redis task queue for async background file indexing
 - Multi-user workspace with shared channels
 - Mobile-responsive layout
+- Deep research: multi-hop query decomposition → search → synthesis
+- Presentation generation from conversation context

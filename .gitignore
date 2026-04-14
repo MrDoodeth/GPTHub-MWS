@@ -42,3 +42,6 @@ temp/minio_data/*
 temp/openwebui_data/*
 
 frontend/.git
+
+CLAUDE.md
+.claude
