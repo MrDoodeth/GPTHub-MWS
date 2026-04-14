@@ -64,6 +64,8 @@ SECRET_KEY=your-random-32-char-hex-string
 docker compose up -d
 ```
 
+> **Note:** Wait 30–60 seconds after startup before opening the web UI — the backend and OpenWebUI need time to fully initialize.
+
 | Service | URL |
 |---|---|
 | Frontend (OpenWebUI) | http://localhost:8080 |

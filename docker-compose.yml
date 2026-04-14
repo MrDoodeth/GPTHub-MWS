@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gpthub_pass}
       POSTGRES_DB: ${POSTGRES_DB:-gpthub}
     volumes:
-      - ./temp/postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gpthub}"]
       interval: 5s
@@ -21,7 +21,7 @@ services:
   redis:
     image: redis:7-alpine
     volumes:
-      - ./temp/redis_data:/data
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -34,7 +34,7 @@ services:
     environment:
       - CHROMA_SERVER_HOST=0.0.0.0
     volumes:
-      - ./temp/chroma_data:/chroma/chroma
+      - chroma_data:/chroma/chroma
     restart: always
     deploy:
       resources:
@@ -48,7 +48,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
     volumes:
-      - ./temp/minio_data:/data
+      - minio_data:/data
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 10s
@@ -102,7 +102,7 @@ services:
       - DO_NOT_TRACK=true
       - WEBUI_SECRET_KEY=${SECRET_KEY:-change-me-in-production}
     volumes:
-      - ./temp/openwebui_data:/app/backend/data
+      - openwebui_data:/app/backend/data
     depends_on:
       - backend
     ports:
@@ -114,3 +114,9 @@ services:
           cpus: "1"
           memory: 1G
 
+volumes:
+  postgres_data:
+  redis_data:
+  chroma_data:
+  minio_data:
+  openwebui_data:
