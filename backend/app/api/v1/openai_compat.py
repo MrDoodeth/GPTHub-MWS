@@ -51,8 +51,8 @@ _SERVICE_USER_USERNAME = "openwebui-service"
 # ── Models list (only accessible models for this team) ────────────────────────
 
 _MODELS = [
-    # Arena (auto-routing)
-    {"id": "arena", "name": "Arena — Auto-select best model"},
+    # Arena Model — our auto-routing: image gen, VLM, search, text LLM selection
+    {"id": "arena", "name": "Arena Model"},
     # Text
     {"id": "Qwen3-235B-A22B-Instruct-2507-FP8", "name": "Qwen3 235B (flagship)"},
     {"id": "kimi-k2-instruct", "name": "Kimi K2 Instruct"},
@@ -269,18 +269,19 @@ def _extract_files_context(files: list[dict] | None) -> str:
 # ── Extra context fetching (search / web) ─────────────────────────────────────
 
 async def _fetch_extra_context(request_type: RequestType, last_msg: str) -> str:
-    if request_type == RequestType.WEB_PARSE:
-        urls = _URL_PATTERN.findall(last_msg)
-        if urls:
-            svc = WebParserService()
-            parts = []
-            for url in urls[:2]:
-                text = await svc.fetch_text(url)
-                if text:
-                    parts.append(f"[{url}]\n{text}")
-            return "\n\n".join(parts)
+    parts = []
 
-    elif request_type == RequestType.SEARCH:
+    # Always fetch any URLs found in the message, regardless of request type
+    urls = _URL_PATTERN.findall(last_msg)
+    if urls:
+        svc = WebParserService()
+        for url in urls[:2]:
+            text = await svc.fetch_text(url)
+            if text:
+                parts.append(f"[{url}]\n{text}")
+
+    # Additionally inject search results when search intent is detected
+    if request_type == RequestType.SEARCH:
         svc = SearchService()
         results = await svc.search(last_msg, max_results=3)
         if results:
@@ -288,9 +289,9 @@ async def _fetch_extra_context(request_type: RequestType, last_msg: str) -> str:
                 f"- {r['title']}: {r['snippet']} ({r['url']})"
                 for r in results
             ]
-            return "Web search results:\n" + "\n".join(lines)
+            parts.append("Web search results:\n" + "\n".join(lines))
 
-    return ""
+    return "\n\n".join(parts)
 
 
 # ── OpenAI SSE helpers ────────────────────────────────────────────────────────
@@ -342,7 +343,7 @@ async def list_models():
     return {
         "object": "list",
         "data": [
-            {"id": m["id"], "object": "model", "created": ts, "owned_by": "mws-gpt"}
+            {"id": m["id"], "name": m["name"], "object": "model", "created": ts, "owned_by": "mws-gpt"}
             for m in _MODELS
         ],
     }
@@ -380,7 +381,7 @@ async def chat_completions(
             logger.error("openai_compat_image_gen_error", error=str(exc))
             img_content = "Не удалось сгенерировать изображение. Попробуйте ещё раз."
         if body.stream:
-            _is_arena_img = body.model in ("", "auto", "arena")
+            _is_arena_img = body.model in ("", "auto", "arena", "autodetect")
             async def _img_stream() -> AsyncGenerator[str, None]:
                 if _is_arena_img:
                     yield f"data: {json.dumps({'selected_model_id': img_model})}\n\n"
@@ -395,7 +396,7 @@ async def chat_completions(
         return _full_response(img_content, img_model)
 
     # ── LLM-based model routing ───────────────────────────────────────────────
-    _ARENA_IDS = {"", "auto", "arena"}
+    _ARENA_IDS = {"", "auto", "arena", "autodetect"}
     is_arena = body.model in _ARENA_IDS
 
     if is_arena:
@@ -429,14 +430,14 @@ async def chat_completions(
     except Exception as exc:
         logger.warning("openai_compat_files_ctx_failed", error=str(exc))
 
-    # ── Regular search / web parse ────────────────────────────────────────────
-    if not has_image:
-        try:
-            request_type = detect_request_type(last_msg)
-            extra = await _fetch_extra_context(request_type, last_msg)
+    # ── URL fetching + search (always runs, additive with image/other types) ──
+    try:
+        request_type = detect_request_type(last_msg)
+        extra = await _fetch_extra_context(request_type, last_msg)
+        if extra:
             msgs = _inject_extra_context(msgs, extra)
-        except Exception as exc:
-            logger.warning("openai_compat_extra_context_failed", error=str(exc))
+    except Exception as exc:
+        logger.warning("openai_compat_extra_context_failed", error=str(exc))
 
     # ── Streaming response ────────────────────────────────────────────────────
     if body.stream:

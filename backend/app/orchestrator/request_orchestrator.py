@@ -65,25 +65,26 @@ class RequestOrchestrator:
         extra = ""
         rag = ""
 
-        if request_type == RequestType.WEB_PARSE:
-            urls = _URL_RE.findall(message)
-            if urls:
-                svc = WebParserService()
-                texts = []
-                for url in urls[:2]:
-                    text = await svc.fetch_text(url)
-                    if text:
-                        texts.append(f"[{url}]\n{text}")
-                extra = "\n\n".join(texts)
+        # Always fetch URLs found in the message
+        urls = _URL_RE.findall(message)
+        if urls:
+            svc = WebParserService()
+            texts = []
+            for url in urls[:2]:
+                text = await svc.fetch_text(url)
+                if text:
+                    texts.append(f"[{url}]\n{text}")
+            extra = "\n\n".join(texts)
 
-        elif request_type == RequestType.SEARCH:
+        if request_type == RequestType.SEARCH:
             svc = SearchService()
             results = await svc.search(message, max_results=3)
             if results:
                 lines = [f"- {r['title']}: {r['snippet']} ({r['url']})" for r in results]
-                extra = "Web search results:\n" + "\n".join(lines)
+                search_ctx = "Web search results:\n" + "\n".join(lines)
+                extra = f"{extra}\n\n{search_ctx}".strip() if extra else search_ctx
 
-        elif request_type in (RequestType.FILE_QA, RequestType.TEXT) and file_ids:
+        if request_type in (RequestType.FILE_QA, RequestType.TEXT) and file_ids:
             retriever = Retriever()
             rag = await retriever.retrieve(query=message, file_ids=file_ids, user_id=user_id)
 
@@ -127,6 +128,7 @@ class RequestOrchestrator:
             memory_context=memory_context,
             rag_context=rag_context,
             extra_context=extra_context,
+            image_urls=image_urls,
         )
 
         chat_svc = ChatService()
@@ -173,6 +175,7 @@ class RequestOrchestrator:
             memory_context=memory_context,
             rag_context=rag_context,
             extra_context=extra_context,
+            image_urls=image_urls,
         )
 
         # Save user message immediately

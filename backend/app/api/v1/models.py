@@ -16,8 +16,8 @@ class ModelInfo(BaseModel):
 
 # Static list of accessible MWS GPT models for this team
 _KNOWN_MODELS: list[ModelInfo] = [
-    # Arena (auto-routing via LLM selector)
-    ModelInfo(id="arena", name="Arena — Auto-select best model", type="text"),
+    # Arena Model — auto-routing: image gen, VLM, search, text LLM selection
+    ModelInfo(id="arena", name="Arena Model", type="text"),
     # Text LLMs
     ModelInfo(id="Qwen3-235B-A22B-Instruct-2507-FP8", name="Qwen3 235B (flagship)", type="text"),
     ModelInfo(id="kimi-k2-instruct", name="Kimi K2 Instruct", type="text"),

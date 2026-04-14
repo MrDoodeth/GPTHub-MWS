@@ -20,6 +20,7 @@ class ContextManager:
         memory_context: str = "",
         rag_context: str = "",
         extra_context: str = "",
+        image_urls: list[str] | None = None,
     ) -> list[dict]:
         system_content = SYSTEM_PROMPT
         if memory_context:
@@ -39,11 +40,19 @@ class ContextManager:
                 messages.append({"role": msg.role, "content": msg.content})
 
         # Augment current user message with retrieved context
-        augmented = user_message
+        augmented_text = user_message
         if rag_context:
-            augmented = f"{user_message}\n\n[Relevant context from files]:\n{rag_context}"
+            augmented_text += f"\n\n[Relevant context from files]:\n{rag_context}"
         if extra_context:
-            augmented = f"{augmented}\n\n[Additional context]:\n{extra_context}"
+            augmented_text += f"\n\n[Additional context]:\n{extra_context}"
 
-        messages.append({"role": "user", "content": augmented})
+        # Build multimodal content if images are attached
+        if image_urls:
+            content: list | str = [{"type": "text", "text": augmented_text}]
+            for url in image_urls:
+                content.append({"type": "image_url", "image_url": {"url": url}})
+        else:
+            content = augmented_text
+
+        messages.append({"role": "user", "content": content})
         return messages

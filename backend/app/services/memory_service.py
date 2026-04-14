@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete
+from sqlalchemy import select
 
 from app.models.memory import Memory
 from app.core.exceptions import NotFoundError
@@ -29,9 +29,14 @@ class MemoryService:
         await self.db.delete(m)
         await self.db.commit()
 
-    async def get_context_string(self, user_id: str, limit: int = 10) -> str:
+    async def get_context_string(self, user_id: str, limit: int = 20) -> str:
         memories = await self.list_for_user(user_id)
         if not memories:
             return ""
         lines = [f"- [{m.category}] {m.content}" for m in memories[:limit]]
         return "User memory:\n" + "\n".join(lines)
+
+    async def get_all_contents(self, user_id: str) -> list[str]:
+        """Return flat list of existing memory content strings for deduplication."""
+        memories = await self.list_for_user(user_id)
+        return [m.content for m in memories]
