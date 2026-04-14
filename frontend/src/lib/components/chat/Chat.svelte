@@ -149,7 +149,6 @@
 	let imageGenerationEnabled = false;
 	let webSearchEnabled = false;
 	let codeInterpreterEnabled = false;
-	let deepResearchEnabled = false;
 
 	let showCommands = false;
 
@@ -219,8 +218,7 @@
 						webSearchEnabled = input.webSearchEnabled;
 						imageGenerationEnabled = input.imageGenerationEnabled;
 						codeInterpreterEnabled = input.codeInterpreterEnabled;
-						deepResearchEnabled = input.deepResearchEnabled ?? false;
-					}
+						}
 				} catch (e) {}
 			} else {
 				await setDefaults();
@@ -281,7 +279,7 @@
 		webSearchEnabled = false;
 		imageGenerationEnabled = false;
 		codeInterpreterEnabled = false;
-		deepResearchEnabled = false;
+
 
 		if (selectedModelIds.filter((id) => id).length > 0) {
 			setDefaults();
@@ -744,7 +742,7 @@
 				webSearchEnabled = false;
 				imageGenerationEnabled = false;
 				codeInterpreterEnabled = false;
-				deepResearchEnabled = false;
+		
 
 				try {
 					const input = JSON.parse(storageChatInput);
@@ -757,8 +755,7 @@
 						webSearchEnabled = input.webSearchEnabled;
 						imageGenerationEnabled = input.imageGenerationEnabled;
 						codeInterpreterEnabled = input.codeInterpreterEnabled;
-						deepResearchEnabled = input.deepResearchEnabled ?? false;
-					}
+						}
 				} catch (e) {}
 			}
 
@@ -2044,8 +2041,7 @@
 					$config?.features?.enable_web_search &&
 					($user?.role === 'admin' || $user?.permissions?.features?.web_search)
 						? webSearchEnabled
-						: false,
-				deep_research: deepResearchEnabled
+						: false
 			};
 
 		const currentModels = atSelectedModel?.id ? [atSelectedModel.id] : selectedModels;
@@ -2858,7 +2854,6 @@
 									bind:selectedFilterIds
 									bind:imageGenerationEnabled
 									bind:codeInterpreterEnabled
-									bind:deepResearchEnabled
 									{pendingOAuthTools}
 									bind:webSearchEnabled
 									bind:atSelectedModel
@@ -2943,7 +2938,6 @@
 									bind:selectedFilterIds
 									bind:imageGenerationEnabled
 									bind:codeInterpreterEnabled
-									bind:deepResearchEnabled
 									bind:webSearchEnabled
 									bind:atSelectedModel
 									bind:showCommands

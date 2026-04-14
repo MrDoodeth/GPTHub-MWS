@@ -8,7 +8,6 @@ User:   resolved from X-OpenWebUI-User-Email header (forwarded by OpenWebUI when
         ENABLE_FORWARD_USER_INFO_HEADERS=true).  Falls back to a lazy-created
         shared service user so memory still works without the header.
 Routing: LLM-based model selection via ModelSelectorService (falls back to regex).
-Deep Research: triggered by features.deep_research == true in the request body.
 Files/Notes:   files[] from the request body are extracted and injected as context.
 Multimodal:    image_url content parts are detected and routed to VLM.
 """
@@ -29,7 +28,6 @@ from app.core.logging import get_logger
 from app.core.security import hash_password
 from app.models.user import User
 from app.orchestrator.memory_manager import MemoryManager
-from app.services import deep_research_service
 from app.services import model_selector_service
 from app.services.chat_service import ChatService
 from app.services.image_service import ImageService
@@ -93,7 +91,6 @@ class ChatMessage(BaseModel):
 
 
 class ChatFeatures(BaseModel):
-    deep_research: bool = False
     web_search: bool = False
     image_generation: bool = False
     model_config = {"extra": "ignore"}
@@ -432,17 +429,8 @@ async def chat_completions(
     except Exception as exc:
         logger.warning("openai_compat_files_ctx_failed", error=str(exc))
 
-    # ── Deep Research ─────────────────────────────────────────────────────────
-    if features.deep_research:
-        try:
-            research_ctx = await deep_research_service.run(last_msg)
-            if research_ctx:
-                msgs = _inject_extra_context(msgs, research_ctx)
-        except Exception as exc:
-            logger.warning("openai_compat_deep_research_failed", error=str(exc))
-
-    # ── Regular search / web parse (when not deep research) ───────────────────
-    elif not has_image:
+    # ── Regular search / web parse ────────────────────────────────────────────
+    if not has_image:
         try:
             request_type = detect_request_type(last_msg)
             extra = await _fetch_extra_context(request_type, last_msg)

@@ -130,7 +130,6 @@
 	export let imageGenerationEnabled = false;
 	export let webSearchEnabled = false;
 	export let codeInterpreterEnabled = false;
-	export let deepResearchEnabled = false;
 
 	export let pendingOAuthTools = [];
 
@@ -172,8 +171,7 @@
 		selectedFilterIds,
 		imageGenerationEnabled,
 		webSearchEnabled,
-		codeInterpreterEnabled,
-		deepResearchEnabled
+		codeInterpreterEnabled
 	});
 
 	const inputVariableHandler = async (text: string): Promise<string> => {
@@ -1806,48 +1804,7 @@
 											</Tooltip>
 										{/if}
 
-										<!-- Deep Research button (GPTHub) -->
-										<Tooltip
-											content={deepResearchEnabled
-												? $i18n.t('Deep Research: ON — will search multiple sources and synthesize')
-												: $i18n.t('Deep Research')}
-											placement="top"
-										>
-											<button
-												aria-label={deepResearchEnabled
-													? $i18n.t('Disable Deep Research')
-													: $i18n.t('Enable Deep Research')}
-												aria-pressed={deepResearchEnabled}
-												on:click|preventDefault={() =>
-													(deepResearchEnabled = !deepResearchEnabled)}
-												type="button"
-												class="group p-[7px] flex gap-1.5 items-center text-sm rounded-full transition-colors duration-300 focus:outline-hidden max-w-full overflow-hidden {deepResearchEnabled
-													? 'text-red-500 dark:text-red-400 bg-red-50 hover:bg-red-100 dark:bg-red-400/10 dark:hover:bg-red-600/10 border border-red-200/40 dark:border-red-500/20'
-													: 'bg-transparent text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}"
-											>
-												<!-- Magnifier + sparkle icon -->
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="1.75"
-													class="size-4"
-												>
-													<circle cx="11" cy="11" r="8" />
-													<path d="m21 21-4.35-4.35" />
-													<path d="M11 8v6M8 11h6" stroke-linecap="round" />
-												</svg>
-												<span class="text-xs font-medium pr-0.5">{$i18n.t('Deep Research')}</span>
-												{#if deepResearchEnabled}
-													<div class="hidden group-hover:block">
-														<XMark className="size-3.5" strokeWidth="1.75" />
-													</div>
-												{/if}
-											</button>
-										</Tooltip>
-
-										{#each pendingOAuthTools as pendingTool (pendingTool.id)}
+{#each pendingOAuthTools as pendingTool (pendingTool.id)}
 											<Tooltip content={$i18n.t('Click to connect')} placement="top">
 												<button
 													on:click|preventDefault={() => {
