@@ -15,7 +15,7 @@ async def init_db() -> None:
     """Create tables that don't exist yet (dev convenience; prod uses Alembic)."""
     async with engine.begin() as conn:
         from app.models import user, chat, message, memory, file  # noqa: F401
-        await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(Base.metadata.create_all, checkfirst=True)
 
 
 async def get_db() -> AsyncSession:
