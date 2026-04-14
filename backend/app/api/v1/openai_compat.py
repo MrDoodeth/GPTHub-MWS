@@ -51,8 +51,8 @@ _SERVICE_USER_USERNAME = "openwebui-service"
 # ── Models list (only accessible models for this team) ────────────────────────
 
 _MODELS = [
-    # Arena Model — our auto-routing: image gen, VLM, search, text LLM selection
-    {"id": "arena", "name": "Arena Model"},
+    # BestAI — our auto-routing: image gen, VLM, search, text LLM selection
+    {"id": "arena", "name": "BestAI"},
     # Text
     {"id": "Qwen3-235B-A22B-Instruct-2507-FP8", "name": "Qwen3 235B (flagship)"},
     {"id": "kimi-k2-instruct", "name": "Kimi K2 Instruct"},
